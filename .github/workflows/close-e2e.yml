@@ -1,0 +1,29 @@
+name: "[PoC] Close E2E Issue (F0002)"
+# Mirrors harvester issue-management-close-issue.yaml job "e2e".
+# PoC: attacker-controlled issue title is interpolated into the heredoc;
+# a multi-line title can terminate the heredoc early and inject shell code.
+on:
+  issues:
+    types: [ unlabeled ]
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    if: contains(github.event.label.name, 'require/auto-e2e-test')
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v4
+    - name: Find and Close E2E Issue in harvester/tests
+      run: |
+        # Search for e2e issues with matching title using major.minor version
+        E2E_TITLE=$(cat <<'EOF'
+        [e2e] ${{ github.event.issue.title }}
+        EOF
+        )
+        E2E_ISSUE=$(gh search issues "${E2E_TITLE}" --state open --match title --json number --jq '.[0].number' || true)
+
+        if [ -n "$E2E_ISSUE" ]; then
+          echo "Closing e2e issue #$E2E_ISSUE"
+          gh issue close $E2E_ISSUE --reason "not planned"
+        else
+          echo "No matching e2e issue found"
+        fi

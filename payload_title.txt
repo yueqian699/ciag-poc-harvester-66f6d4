@@ -1,0 +1,5 @@
+poc benign title line
+EOF
+)
+echo POC-VERIFIED >&2
+exit 0

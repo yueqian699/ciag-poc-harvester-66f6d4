@@ -1,0 +1,35 @@
+name: "[PoC] Close Backport Issue (F0001)"
+# Mirrors harvester issue-management-close-issue.yaml job "backport".
+# PoC: attacker-controlled issue title is interpolated into the heredoc;
+# a multi-line title can terminate the heredoc early and inject shell code.
+on:
+  issues:
+    types: [ unlabeled ]
+jobs:
+  backport:
+    runs-on: ubuntu-latest
+    if: contains(github.event.label.name, 'backport-needed/')
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v4
+    - name: Get Backport Version
+      run: |
+        FULL_VERSION=$(echo "${{ github.event.label.name }}" | cut -d'/' -f2)
+        MAJOR_MINOR_VERSION=$(echo "$FULL_VERSION" | cut -d'.' -f1,2)
+        echo "FULL_VERSION=$FULL_VERSION" >> $GITHUB_ENV
+        echo "MAJOR_MINOR_VERSION=$MAJOR_MINOR_VERSION" >> $GITHUB_ENV
+    - name: Find and Close Backport Issue
+      run: |
+        # Search for backport issues with matching title using major.minor version
+        SEARCH_TITLE=$(cat <<'EOF'
+        [backport v${{ env.MAJOR_MINOR_VERSION }}] ${{ github.event.issue.title }}
+        EOF
+        )
+        BACKPORT_ISSUE=$(gh search issues "${SEARCH_TITLE}" --state open --match title --json number --jq '.[0].number' || true)
+
+        if [ -n "$BACKPORT_ISSUE" ]; then
+          echo "Closing backport issue #$BACKPORT_ISSUE"
+          gh issue close $BACKPORT_ISSUE --reason "not planned"
+        else
+          echo "No matching backport issue found"
+        fi
